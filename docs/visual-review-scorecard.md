@@ -48,3 +48,7 @@ Review each screenshot for:
    - Confirm existing pages remain visually and functionally stable.
 
 A UI change is not complete until all three passes succeed.
+
+## Optional weighting
+
+When a single number helps compare passes, weight runtime 25, layout 35, visual consistency 30 and accessibility basics 10. A score is a warning system, not a replacement for design judgement, and no UI task is complete without screenshots and a diagnostic report for every affected view.

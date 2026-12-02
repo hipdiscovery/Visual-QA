@@ -3,31 +3,29 @@
 The Windows owner-facing layout is:
 
 ```text
-visual-qa/
-  Project/       Git checkout and supporting project files
-  Visual QA.cmd           Main launcher
-  Update Visual QA.cmd         Update launcher
+Visual-QA/
+  Project/               Git checkout and supporting project files
+  Visual QA.cmd          Main launcher: npm run qa -- qa-request.json
+  Update Visual QA.cmd   Update launcher
 ```
 
 ## Setup
 
 Requires Python 3.10+ with the Windows `py -3` launcher and authenticated Git. Product-specific prerequisites still apply.
 
-Double-click `Setup Owner Folder.cmd` in the source checkout. An existing checkout named `Project` is reused in place. For a fresh install, the default destination is `C:\GitHub Repos\visual-qa`; setup clones the trusted `hipdiscovery/Visual-QA` `master` branch beneath it.
+Double-click `Setup Owner Folder.cmd` in the source checkout. An existing checkout named `Project` is reused in place. For a fresh install, the default destination is `C:\GitHub Repos\Visual-QA`; setup clones the trusted `hipdiscovery/Visual-QA` `master` branch beneath it.
 
 To choose another destination:
 
 ```text
-python tools/owner/ownerFolder.py setup --destination "C:\path\to\visual-qa"
+python tools/owner/ownerFolder.py setup --destination "C:\path\to\Visual-QA"
 ```
 
 Setup never relocates an existing checkout or user data. A nonempty destination with no matching source checkout stops for review. Existing matching checkouts are origin-checked; unrelated launcher files are never overwritten. Rerunning setup refreshes only marked launchers.
 
 ## Main and update behavior
 
-Source updated. Run npm ci --ignore-scripts --no-audit --no-fund if dependencies changed. Before the first QA launch, install the pinned dependency with npm ci --ignore-scripts --no-audit --no-fund. The QA runner keeps its existing public-only target and read-only browser policy.
-
-For hosted services and Apple apps on Windows, the main launcher opens the documented project controls/workflow rather than starting a duplicate broadcaster or pretending to run an unsupported native app. Building/installing Apple apps requires the existing Mac/Xcode workflow. For desktop/local tools, the configured entry point in `tools/owner/owner.json` is used with its expected working directory.
+Before the first QA launch, and after any update that changes `package-lock.json`, run `npm ci --ignore-scripts --no-audit --no-fund` in `Project`. The main launcher runs the command configured in `tools/owner/owner.json` (`npm run qa -- qa-request.json`) from `Project`; the runner keeps its public-only target and read-only browser policy.
 
 The generic update launcher fetches only the trusted default branch and fast-forwards a clean checkout. It refuses local edits, unpushed/divergent commits, another branch, an unfinished Git operation, a mismatched origin or linked directories. It never stages/uploads files, resets, cleans, creates branches, silently installs dependencies, deploys a hosted service or restarts production. Existing repository-specific two-way sync commands, where present, remain separate and unchanged.
 

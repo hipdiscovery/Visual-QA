@@ -4,9 +4,9 @@
   "removalCondition": "Remove each entry once the file is below both applicable hard ceilings.",
   "legacy": {
     "qa/run.mjs": {
-      "bytes": 39310,
-      "lines": 901,
-      "normalizedBytes": 38409
+      "bytes": 30821,
+      "lines": 743,
+      "normalizedBytes": 30078
     }
   }
 }
