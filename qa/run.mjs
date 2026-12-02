@@ -656,6 +656,10 @@ try {
         criticalIssues.push(`journey ${journey.name} failed at step ${failed?.index ?? "?"}: ${failed?.error || "unknown error"}`);
       }
     }
+    // Journeys can raise new page errors; re-classify with the updated count.
+    for (const issue of pageErrorIssues(pageErrors)) {
+      if (!criticalIssues.includes(issue)) { criticalIssues.push(issue); warnings.push(issue); }
+    }
 
     report.results.push({
       viewport: viewportName,
