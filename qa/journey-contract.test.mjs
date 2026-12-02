@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 const read = path => fs.readFileSync(path, "utf8");
-const run = read("qa/run.mjs");
+const run = read("qa/run.mjs") + read("qa/request-schema.mjs");
 const agents = read("AGENTS.md");
 const readme = read("README.md");
 

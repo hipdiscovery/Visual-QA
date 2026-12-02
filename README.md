@@ -8,7 +8,7 @@ This repository does not contain HipDiscovery's private application or website s
 
 Hip MCP (`hipdiscovery/Hip-MCP`, formerly Hip Native Bridge) is the privileged local control plane: it can operate the real browser, files, processes, Git repositories, and desktop. Visual QA is intentionally narrower and disposable: it renders only allowlisted public pages in fresh isolated browser contexts and produces repeatable viewport/journey evidence.
 
-Keeping them separate avoids giving the QA harness Bridge permissions, avoids adding Playwright to the Bridge runtime, and keeps public rendering independent from logged-in browser state. When Hip MCP is available it may start this runner like any other local project/process, but Visual QA never receives Bridge tokens, credentials, browser profiles, or private source.
+Keeping them separate avoids giving the QA harness Hip MCP permissions, avoids adding Playwright to the Hip MCP runtime, and keeps public rendering independent from logged-in browser state. When Hip MCP is available it may start this runner like any other local project/process, but Visual QA never receives Hip MCP tokens, credentials, browser profiles, or private source.
 
 ## Install and verify
 
@@ -17,7 +17,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run verify
 ```
 
-`playwright-core` is exact-version pinned. The runner uses an already installed Chrome, Microsoft Edge, or Chromium. Set `CHROME_BIN` only when automatic discovery cannot find the browser you want.
+Requires Node 20+ and Python 3 (for the file-size budget check). `playwright-core` is exact-version pinned. The runner uses an already installed Chrome, Microsoft Edge, or Chromium. Set `CHROME_BIN` only when automatic discovery cannot find the browser you want.
 
 ## Run a visual pass
 
@@ -104,8 +104,8 @@ Deployment probes are capped at 5 MiB each. Use byte-stable public assets, norma
 
 ## Verification and maintenance
 
-`npm run verify` checks JavaScript syntax, focused QA contracts, cross-platform browser discovery, target safety, dependency integrity, the no-GitHub-Actions rule, agent policy, and file budgets.
+`npm run verify` (same as `npm test`) checks JavaScript syntax, every `qa/*.test.mjs` contract (request schema, redaction, network guards, journeys, output preservation), cross-platform browser discovery, target safety, dependency integrity, the no-GitHub-Actions rule, agent policy, and file budgets.
 
 `qa/run.mjs` is a legacy oversized file under a no-growth baseline. New work should continue extracting focused modules rather than growing it. The goal is to reduce that exception over time without destabilizing the renderer.
 
-Automated diagnostics are hints. Final visual approval still requires looking at the screenshots.
+Automated diagnostics are hints. Final visual approval still requires looking at the screenshots; see `docs/visual-review-scorecard.md` and `docs/visual-diff-workflow.md`. Windows owner launchers are described in `docs/OWNER_FOLDER.md`.

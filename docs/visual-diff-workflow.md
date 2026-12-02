@@ -29,13 +29,4 @@ The helper uses SHA-256 to determine whether the two screenshot files are byte-i
 - Existing runtime/layout/functionality checks run separately.
 - Never report a UI task complete from the hash result alone.
 
-## Three required tests
-
-### 1. Failure test
-Introduce an obvious layout problem and verify QA reports a changed screenshot.
-
-### 2. Real UI test
-Run against a real feature change and verify useful feedback is produced.
-
-### 3. Regression test
-Confirm unchanged pages produce byte-identical screenshots when the rendered output is deterministic; otherwise inspect and explain the difference.
+For the break/feature/regression passes every change still needs, see `visual-review-scorecard.md`.

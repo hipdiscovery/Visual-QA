@@ -34,3 +34,12 @@ export function shouldBlockTopLevelNavigation(request, rawUrl, target, targetAll
   }
   return !targetAllows(target, rawUrl);
 }
+
+export function targetAllows(target, rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return u.protocol === "https:" && target.allowedHosts.includes(u.hostname.toLowerCase()) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}

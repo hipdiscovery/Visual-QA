@@ -18,15 +18,8 @@ for (const file of qaScripts) {
   if (checked.status !== 0) fail(`${file} does not parse: ${checked.stderr || checked.stdout}`);
 }
 
-for (const testFile of [
-  "qa/browser-executable.test.mjs",
-  "qa/diagnostic-policy.test.mjs",
-  "qa/visual-diff-review.test.mjs",
-  "qa/journey-contract.test.mjs",
-  "qa/page-settle.test.mjs",
-  "qa/network-policy.test.mjs",
-  "qa/output-preservation.test.mjs"
-]) {
+// Every qa/*.test.mjs is a required contract; new tests are picked up automatically.
+for (const testFile of qaScripts.filter(file => file.endsWith(".test.mjs"))) {
   const contract = spawnSync(process.execPath, [testFile], { encoding: "utf8" });
   if (contract.status !== 0) fail(`${testFile} failed: ${contract.stderr || contract.stdout}`);
 }

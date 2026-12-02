@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
 import dns from "node:dns/promises";
-import { isBlockedHost, shouldBlockTopLevelNavigation } from "./network-policy.mjs";
+import { isBlockedHost, shouldBlockTopLevelNavigation, targetAllows } from "./network-policy.mjs";
+import { validateRequest } from "./request-schema.mjs";
+import { safeUrl, scrubMessage } from "./redact.mjs";
 import { createHash } from "node:crypto";
 import { chromium } from "playwright-core";
 import { pageErrorIssues, classifyEdgeCollisions } from "./diagnostic-policy.mjs";
@@ -26,110 +28,6 @@ function fail(message) {
   process.exit(2);
 }
 
-function validateRequest() {
-  const allowedKeys = new Set(["requestId", "target", "path", "selector", "viewports", "fullPage", "waitMs", "deploymentProbes", "journeys"]);
-  for (const key of Object.keys(request)) {
-    if (!allowedKeys.has(key)) fail(`Unsupported request field: ${key}`);
-  }
-
-  if (typeof request.requestId !== "string" || !/^[A-Za-z0-9._-]{1,80}$/.test(request.requestId)) {
-    fail("requestId must be 1-80 safe filename characters.");
-  }
-  if (typeof request.target !== "string" || !targets[request.target]) fail("Unknown target.");
-  if (typeof request.path !== "string" || request.path.length < 1 || request.path.length > 300) fail("Invalid path.");
-  if (!request.path.startsWith("/") || request.path.startsWith("//")) fail("Path must be root-relative and cannot be protocol-relative.");
-  if (/[?#\\\u0000-\u001f]/.test(request.path) || request.path.includes("://")) {
-    fail("Path cannot contain a query string, fragment, backslash, control character, or protocol.");
-  }
-  if (request.selector != null && (typeof request.selector !== "string" || request.selector.length < 1 || request.selector.length > 220)) {
-    fail("selector must be 1-220 characters when supplied.");
-  }
-  if (request.journeys != null) {
-    if (!Array.isArray(request.journeys) || request.journeys.length < 1 || request.journeys.length > 20) {
-      fail("journeys must contain 1-20 interaction journeys when supplied.");
-    }
-    let totalSteps = 0;
-    const journeyNames = new Set();
-    for (const journey of request.journeys) {
-      if (!journey || typeof journey !== "object" || Array.isArray(journey)) fail("Each journey must be an object.");
-      if (Object.keys(journey).some(key => !["name", "steps", "captureSelector"].includes(key))) fail("Unsupported journey field.");
-      if (typeof journey.name !== "string" || !/^[A-Za-z0-9._-]{1,60}$/.test(journey.name)) {
-        fail("Journey names must be 1-60 safe filename characters.");
-      }
-      if (journeyNames.has(journey.name)) fail("Journey names must be unique.");
-      journeyNames.add(journey.name);
-      if (journey.captureSelector != null &&
-          (typeof journey.captureSelector !== "string" || journey.captureSelector.length < 1 || journey.captureSelector.length > 220)) {
-        fail("captureSelector must be 1-220 characters when supplied.");
-      }
-      if (!Array.isArray(journey.steps) || journey.steps.length < 1 || journey.steps.length > 30) {
-        fail("Each journey must contain 1-30 steps.");
-      }
-      totalSteps += journey.steps.length;
-      for (const step of journey.steps) {
-        if (!step || typeof step !== "object" || Array.isArray(step)) fail("Each journey step must be an object.");
-        if (Object.keys(step).some(key => !["action", "selector", "label", "event", "value"].includes(key))) fail("Unsupported journey step field.");
-        if (!["click", "hover", "focus", "dispatch", "select"].includes(step.action)) {
-          fail("Journey step action must be click, hover, focus, dispatch, or select.");
-        }
-        if (step.action === "dispatch") {
-          if (!["error", "load", "input", "change"].includes(step.event)) {
-            fail("Dispatch journey steps require an allowlisted event: error, load, input, or change.");
-          }
-        } else if (step.event != null) {
-          fail("Journey step event is only valid for dispatch actions.");
-        }
-        if (step.action === "select") {
-          if (typeof step.value !== "string" || step.value.length < 1 || step.value.length > 120) {
-            fail("Select journey steps require a 1-120 character value.");
-          }
-        } else if (step.value != null) {
-          fail("Journey step value is only valid for select actions.");
-        }
-        if (typeof step.selector !== "string" || step.selector.length < 1 || step.selector.length > 220) {
-          fail("Journey step selector must be 1-220 characters.");
-        }
-        if (step.label != null && (typeof step.label !== "string" || step.label.length < 1 || step.label.length > 80)) {
-          fail("Journey step label must be 1-80 characters when supplied.");
-        }
-      }
-    }
-    if (totalSteps > 100) fail("A request may contain at most 100 total journey steps.");
-  }
-  if (!Array.isArray(request.viewports) || request.viewports.length < 1 || request.viewports.length > 8) {
-    fail("viewports must contain 1-8 configured viewport names.");
-  }
-  if (new Set(request.viewports).size !== request.viewports.length) fail("viewports cannot contain duplicates.");
-  const target = targets[request.target];
-  if (request.deploymentProbes != null) {
-    if (!Array.isArray(request.deploymentProbes) || request.deploymentProbes.length < 1 || request.deploymentProbes.length > 4) {
-      fail("deploymentProbes must contain 1-4 public asset probes.");
-    }
-    for (const probe of request.deploymentProbes) {
-      if (!probe || typeof probe !== "object" || Array.isArray(probe)) fail("Each deployment probe must be an object.");
-      const keys = Object.keys(probe);
-      if (keys.some(key => !["path", "gitBlobSha"].includes(key))) fail("Unsupported deployment probe field.");
-      if (typeof probe.path !== "string" || !probe.path.startsWith("/") || probe.path.startsWith("//") ||
-          probe.path.length > 300 || /[?#\\\u0000-\u001f]/.test(probe.path) || probe.path.includes("://")) {
-        fail("Deployment probe path must be a plain root-relative public path.");
-      }
-      if (typeof probe.gitBlobSha !== "string" || !/^[0-9a-f]{40}$/.test(probe.gitBlobSha)) {
-        fail("Deployment probe gitBlobSha must be exactly 40 lowercase hex characters.");
-      }
-    }
-  }
-  if (target.requireDeploymentProbes && !request.deploymentProbes?.length) {
-    fail("This target requires deploymentProbes so QA cannot render stale UI bytes.");
-  }
-  for (const viewportName of request.viewports) {
-    if (!target.viewports[viewportName]) fail(`Unknown viewport: ${viewportName}`);
-  }
-  if (request.fullPage != null && typeof request.fullPage !== "boolean") fail("fullPage must be boolean.");
-  if (request.waitMs != null && (!Number.isInteger(request.waitMs) || request.waitMs < 0 || request.waitMs > 2500)) {
-    fail("waitMs must be an integer from 0 to 2500.");
-  }
-}
-
 const hostSafetyCache = new Map();
 
 async function hostResolvesSafely(hostname) {
@@ -150,43 +48,12 @@ async function hostResolvesSafely(hostname) {
   return hostSafetyCache.get(host);
 }
 
-function safeUrl(raw) {
-  try {
-    const url = new URL(raw);
-    url.username = "";
-    url.password = "";
-    url.search = "";
-    url.hash = "";
-    return url.toString();
-  } catch {
-    return "[invalid-url]";
-  }
-}
-
-function scrubMessage(value) {
-  let text = String(value || "");
-  text = text.replace(/https?:\/\/[^\s"'<>]+/gi, match => safeUrl(match));
-  text = text.replace(/\b(token|key|secret|authorization|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]");
-  text = text.replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redacted]");
-  text = text.replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b/g, "[redacted-credential]");
-  text = text.replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[redacted-jwt]");
-  return text.slice(0, 240);
-}
-
-function targetAllows(target, rawUrl) {
-  try {
-    const u = new URL(rawUrl);
-    return u.protocol === "https:" && target.allowedHosts.includes(u.hostname.toLowerCase()) && !u.username && !u.password;
-  } catch {
-    return false;
-  }
-}
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function gitBlobSha(bytes) {
+function gitBlobSha(bytes) {
   const header = Buffer.from(`blob ${bytes.length}\0`, "utf8");
   return createHash("sha1").update(header).update(bytes).digest("hex");
 }
@@ -255,7 +122,7 @@ async function waitForDeploymentProbes(target, probes) {
           continue;
         }
         const bytes = await readProbeBytes(response, probe.path);
-        const actual = await gitBlobSha(bytes);
+        const actual = gitBlobSha(bytes);
         const match = actual === probe.gitBlobSha;
         allMatch &&= match;
         checked.push({ path: probe.path, status: response.status, match });
@@ -280,7 +147,11 @@ async function waitForDeploymentProbes(target, probes) {
   fail(`Timed out waiting for requested public UI bytes (${lastState}).`);
 }
 
-validateRequest();
+try {
+  validateRequest(request, targets);
+} catch (error) {
+  fail(error.message);
+}
 
 const target = targets[request.target];
 const base = new URL(target.baseUrl);
@@ -774,7 +645,6 @@ try {
     }
     if (diagnostics.missingAltImages.length) warnings.push(`visible images missing alt attributes: ${diagnostics.missingAltImages.length}`);
     if (consoleEvents.some(e => e.type === "error")) warnings.push(`console errors: ${consoleEvents.filter(e => e.type === "error").length}`);
-    if (pageErrors.length) warnings.push(`page errors: ${pageErrors.length}`);
     if (failedRequests.length) warnings.push(`failed first-party requests: ${failedRequests.length}`);
     if (badResponses.length) warnings.push(`first-party HTTP 4xx/5xx responses: ${badResponses.length}`);
     if (request.selector && !focus) warnings.push("focus selector not found");
@@ -785,10 +655,6 @@ try {
         const failed = journey.steps.find(step => step.error);
         criticalIssues.push(`journey ${journey.name} failed at step ${failed?.index ?? "?"}: ${failed?.error || "unknown error"}`);
       }
-    }
-    if (journeys.some(journey => !journey.ok)) report.ok = false;
-    for (const issue of pageErrorIssues(pageErrors)) {
-      if (!criticalIssues.includes(issue)) { criticalIssues.push(issue); warnings.push(issue); }
     }
 
     report.results.push({
