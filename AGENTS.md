@@ -1,4 +1,4 @@
-# visual-qa — agent guide
+# Visual QA — agent guide
 
 Purpose: a local, disposable browser runner that screenshots allowlisted public HipDiscovery pages (today only the hipdiscovery.com Cloudflare Pages origin) at fixed viewports, runs scripted interaction journeys, and writes layout/runtime diagnostics to ignored `out/`. It holds no private source, credentials or logged-in state. Status: active. Machine: either (Windows, macOS or Linux with an installed Chrome, Edge or Chromium).
 This repository is public: treat every committed byte and every output as shareable. Read `SECURITY.md` before changing what the runner may fetch or record.
@@ -28,8 +28,8 @@ This repository is public: treat every committed byte and every output as sharea
 - `npm run qa` replaces `out/` once the request and deployment probes pass. Copy evidence you still need first, and never run two requests in one checkout at once.
 
 ## Cross-repo contracts (do not break)
-- Inbound: Hip-MCP (`hipdiscovery/Hip-MCP`) may launch this runner as a plain local process. It must never pass Hip-MCP tokens, private files, logged-in browser profiles or desktop control into it.
-- Inbound: other repos' QA requests (notably hipdiscovery.com's `VISUAL_QA.md` workflow) rely on the targets, viewport names and request schema here.
+- Inbound: Hip MCP (`hipdiscovery/Hip-MCP`) may launch this runner as a plain local process. It must never pass Hip MCP tokens, private files, logged-in browser profiles or desktop control into it.
+- Inbound: other repos' QA requests (notably `hipdiscovery/hipdiscovery.com`'s `VISUAL_QA.md` workflow) rely on the targets, viewport names and request schema here.
 - Outbound: deployment probes compare live bytes with the source repo's Git blob SHA (not raw SHA-1 or SHA-256), using that repo's line endings.
 
 ## Metered resources and secrets

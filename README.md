@@ -6,7 +6,7 @@ This repository does not contain HipDiscovery's private application or website s
 
 ## Why this stays separate from Hip MCP
 
-Hip MCP (`hipdiscovery/Hip-MCP`, formerly Hip Native Bridge) is the privileged local control plane: it can operate the real browser, files, processes, Git repositories, and desktop. Visual QA is intentionally narrower and disposable: it renders only allowlisted public pages in fresh isolated browser contexts and produces repeatable viewport/journey evidence.
+Hip MCP (`hipdiscovery/Hip-MCP`) is the privileged local control plane: it can operate the real browser, files, processes, Git repositories, and desktop. Visual QA is intentionally narrower and disposable: it renders only allowlisted public pages in fresh isolated browser contexts and produces repeatable viewport/journey evidence.
 
 Keeping them separate avoids giving the QA harness Hip MCP permissions, avoids adding Playwright to the Hip MCP runtime, and keeps public rendering independent from logged-in browser state. When Hip MCP is available it may start this runner like any other local project/process, but Visual QA never receives Hip MCP tokens, credentials, browser profiles, or private source.
 
