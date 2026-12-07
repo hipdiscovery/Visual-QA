@@ -49,5 +49,5 @@ None. Requests and outputs must never contain credentials, cookies, headers, sig
 - The custom domain may serve a bot challenge to automation; that is why the target is the `pages.dev` origin. A "bot/interstitial challenge detected" issue is a real failure, not something to bypass.
 - Screenshots cannot verify native controls or audio; report those surfaces as untested.
 
-Shared contract: hipdiscovery/Claude-Instructions/shared/AGENT-CONTRACT.md @ 2026-11-16
+Shared contract: hipdiscovery/Claude-Instructions/shared/AGENT-CONTRACT.md @ 2026-12-07
 System map and shared ceilings: hipdiscovery/Claude-Instructions/SYSTEM.md
