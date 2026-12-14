@@ -18,16 +18,27 @@ if (!currentPath || !baselinePath) {
   process.exit(1);
 }
 
-function fingerprint(filePath) {
-  const bytes = fs.readFileSync(filePath);
-  return {
-    bytes: bytes.length,
-    sha256: createHash("sha256").update(bytes).digest("hex")
-  };
+async function fingerprint(filePath) {
+  if (!(await fs.promises.stat(filePath)).isFile()) {
+    throw new Error("Screenshot must be a regular file.");
+  }
+  const file = await fs.promises.open(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  try {
+    if (!(await file.stat()).isFile()) throw new Error("Screenshot must be a regular file.");
+    const hash = createHash("sha256");
+    let bytes = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      hash.update(chunk);
+      bytes += chunk.length;
+    }
+    return { bytes, sha256: hash.digest("hex") };
+  } finally {
+    await file.close();
+  }
 }
 
-const current = fingerprint(currentPath);
-const baseline = fingerprint(baselinePath);
+const current = await fingerprint(currentPath);
+const baseline = await fingerprint(baselinePath);
 const changed = current.sha256 !== baseline.sha256;
 
 const result = {
