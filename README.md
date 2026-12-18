@@ -21,7 +21,7 @@ Requires Node 20+ and Python 3 (for the file-size budget check). `playwright-cor
 
 ## Run a visual pass
 
-Edit `qa-request.json`, then run:
+The checked-in `qa-request.json` is a two-viewport privacy-page smoke request. It intentionally pins deployed bytes. If the site changes, create a task-specific request with fresh Git blob IDs rather than treating a probe mismatch as a rendering failure. Then run:
 
 ```text
 npm run qa -- qa-request.json
